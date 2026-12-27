@@ -1,8 +1,7 @@
 name: Force Update
 
+# 本 Fork 有本地改动（账号密码登录），禁用定时强制更新以免覆盖；需要时手动触发并先合并改动。
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
 
 concurrency:

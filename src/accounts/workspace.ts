@@ -3,7 +3,7 @@ import { APIError } from './http.ts';
 
 export interface WorkspaceState {
   accountId: string;
-  authProvider: 'cloudflare' | 'github';
+  authProvider: 'cloudflare' | 'github' | 'password';
   authRevision: number;
   accessNotBefore: number;
 }
@@ -19,7 +19,7 @@ export async function workspaceState(env: Pick<Env, 'DB'>): Promise<WorkspaceSta
   const row = await env.DB.prepare(
     'SELECT account_id, auth_provider, auth_revision, access_not_before FROM workspace_state WHERE id = 1',
   ).first<WorkspaceRow>();
-  if (!row || (row.auth_provider !== 'cloudflare' && row.auth_provider !== 'github')) {
+  if (!row || (row.auth_provider !== 'cloudflare' && row.auth_provider !== 'github' && row.auth_provider !== 'password')) {
     throw new APIError('管理员工作区尚未完成部署初始化。', 503);
   }
   return {

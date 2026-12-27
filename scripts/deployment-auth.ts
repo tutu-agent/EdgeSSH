@@ -10,7 +10,7 @@ interface AuthenticationOptions {
 }
 
 export function requiredAuthSecrets(provider: DeploymentSettings['authProvider']): string[] {
-  return provider === 'github' ? ['GH_CLIENT_SECRET'] : ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'];
+  return provider === 'github' ? ['GH_CLIENT_SECRET'] : provider === 'password' ? ['ADMIN_PASSWORD'] : ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'];
 }
 
 export async function prepareAuthentication(
@@ -41,6 +41,21 @@ export async function prepareAuthentication(
     }
     // 首次启用、切回 Access 或现有配置不完整时，必须从对应应用刷新配置。
     return { secrets: await ensureAccess(api, settings, hostname) };
+  }
+  if (settings.authProvider === 'password') {
+    // 账号密码模式不调用 Zero Trust API；入口若仍被 Access 拦截则停止，避免双重登录。
+    try {
+      const response = await fetcher(`https://${hostname}/api/auth/me`, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+      const location = response.headers.get('Location');
+      const target = location ? new URL(location, `https://${hostname}`) : null;
+      if (target && (target.hostname.endsWith('.cloudflareaccess.com') || target.pathname.startsWith('/cdn-cgi/access/'))) {
+        throw new Error('当前域名仍由 Cloudflare Access 保护。请先解除该域名的 Access 保护，再切换账号密码登录。');
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('仍由 Cloudflare Access 保护')) throw error;
+      // 新域名尚未绑定时探测失败属正常，继续部署。
+    }
+    return { secrets: { ADMIN_PASSWORD: settings.secrets.ADMIN_PASSWORD! } };
   }
   // GitHub 新部署完全不调用 Zero Trust API。旧域名若仍在 Access 后面，明确停止，
   // 不擅自删除用户的安全配置，也不把“双重登录”误报为部署成功。

@@ -4,6 +4,7 @@ import { accessToken } from './access-token.ts';
 import { APIError } from './http.ts';
 import { authProvider } from './auth-provider.ts';
 import { githubAccount } from './github-auth.ts';
+import { passwordAccount } from './password-auth.ts';
 import { workspaceState, type WorkspaceState } from './workspace.ts';
 
 export interface WorkspaceAccount { id: string; username: string }
@@ -14,7 +15,9 @@ export async function currentAccount(request: Request, env: Env): Promise<Worksp
   const workspace = await workspaceState(env);
   if (workspace.authProvider !== provider) throw new APIError('登录方式切换尚未完成，请重新部署。', 503);
   const identity = provider === 'github'
-    ? await githubAccount(request, env, workspace.authRevision) : await accessAccount(request, env, workspace);
+    ? await githubAccount(request, env, workspace.authRevision)
+    : provider === 'password' ? await passwordAccount(request, env, workspace.authRevision)
+    : await accessAccount(request, env, workspace);
   // 登录身份只用于展示；所有获准身份始终进入 D1 中固定的同一个管理员工作区。
   return { id: workspace.accountId, username: identity.username };
 }

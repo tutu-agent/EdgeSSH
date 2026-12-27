@@ -3,7 +3,7 @@ import type { Database, DeploymentSettings } from './deployment-config.ts';
 
 export interface DeploymentWorkspaceState {
   accountId: string;
-  authProvider?: 'cloudflare' | 'github';
+  authProvider?: 'cloudflare' | 'github' | 'password';
   authRevision: number;
   accessNotBefore: number;
   githubAdminId?: string;
@@ -54,7 +54,7 @@ export async function readWorkspaceState(
       'SELECT account_id, auth_provider, auth_revision, access_not_before, github_admin_id FROM workspace_state WHERE id = 1');
     const row = rows[0];
     if (row) {
-      if (row.auth_provider !== 'cloudflare' && row.auth_provider !== 'github') {
+      if (row.auth_provider !== 'cloudflare' && row.auth_provider !== 'github' && row.auth_provider !== 'password') {
         throw new Error('管理员工作区中的认证方式无效，请检查数据库状态。');
       }
       if (owners[0] && owners[0].account_id !== row.account_id) {

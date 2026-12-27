@@ -342,7 +342,7 @@ export class Dashboard {
       this.authenticated = true;
       this.get('#account-label').textContent = account.username;
       this.get('.account-avatar').textContent = account.username.slice(0, 1).toUpperCase();
-      this.get('#auth-provider-label').textContent = provider === 'github' ? 'GitHub' : 'Access';
+      this.get('#auth-provider-label').textContent = provider === 'github' ? 'GitHub' : provider === 'password' ? '账号密码' : 'Access';
       this.agentCli.setProvider(provider);
       const action = this.get<HTMLAnchorElement>('#account-action');
       action.textContent = '退出'; action.title = '退出登录'; action.href = '/api/auth/logout';

@@ -1,6 +1,6 @@
 import type { TomlTable } from 'smol-toml';
 
-export const runtimeSecretNames = ['ENCRYPTION_KEY', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'GH_CLIENT_SECRET'] as const;
+export const runtimeSecretNames = ['ENCRYPTION_KEY', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'GH_CLIENT_SECRET', 'ADMIN_PASSWORD'] as const;
 export type RuntimeSecrets = Record<(typeof runtimeSecretNames)[number], string>;
 
 export interface DeploymentSettings {
@@ -12,11 +12,12 @@ export interface DeploymentSettings {
   customDomain?: string;
   previewDomain?: string;
   deployPreview?: boolean;
-  authProvider: 'cloudflare' | 'github';
+  authProvider: 'cloudflare' | 'github' | 'password';
   githubClientId?: string;
   githubAdmin?: string;
   githubAdminId?: string;
   adminEmail?: string;
+  adminUsername?: string;
   identityProviderIds: string[];
   secrets: Partial<RuntimeSecrets>;
 }
@@ -31,8 +32,8 @@ export function readDeploymentSettings(
   env: NodeJS.ProcessEnv,
 ): DeploymentSettings {
   const authProvider = env.AUTH_PROVIDER?.trim() || 'cloudflare';
-  if (authProvider !== 'cloudflare' && authProvider !== 'github') throw new Error('AUTH_PROVIDER 只能是 cloudflare 或 github。');
-  const required = ['CLOUDFLARE_API_TOKEN', ...(authProvider === 'github' ? ['GH_CLIENT_ID', 'GH_CLIENT_SECRET'] : [])];
+  if (authProvider !== 'cloudflare' && authProvider !== 'github' && authProvider !== 'password') throw new Error('AUTH_PROVIDER 只能是 cloudflare、github 或 password。');
+  const required = ['CLOUDFLARE_API_TOKEN', ...(authProvider === 'github' ? ['GH_CLIENT_ID', 'GH_CLIENT_SECRET'] : authProvider === 'password' ? ['ADMIN_USERNAME', 'ADMIN_PASSWORD'] : [])];
   const missing = required.filter((name) => !env[name]?.trim());
   if (missing.length) throw new Error(`缺少部署配置：${missing.join(', ')}。请在 GitHub Actions 中配置。`);
 
@@ -90,7 +91,8 @@ export function readDeploymentSettings(
     throw new Error('GH_ADMIN_ID 必须是 GitHub 个人账号的数字用户 ID。');
   }
   const selectedSecrets = authProvider === 'github'
-    ? ['ENCRYPTION_KEY', 'GH_CLIENT_SECRET'] : ['ENCRYPTION_KEY', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'];
+    ? ['ENCRYPTION_KEY', 'GH_CLIENT_SECRET'] : authProvider === 'password'
+    ? ['ENCRYPTION_KEY', 'ADMIN_PASSWORD'] : ['ENCRYPTION_KEY', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD'];
   const secrets = Object.fromEntries(selectedSecrets
     .filter((name) => env[name]?.trim())
     .map((name) => [name, env[name]!.trim()])) as Partial<RuntimeSecrets>;
@@ -112,7 +114,7 @@ export function readDeploymentSettings(
   return {
     accountId, apiToken: env.CLOUDFLARE_API_TOKEN!.trim(), workerName,
     databaseName, databaseId, customDomain, previewDomain, deployPreview, authProvider, githubClientId, githubAdmin, githubAdminId,
-    adminEmail, identityProviderIds, secrets,
+    adminEmail, adminUsername: authProvider === 'password' ? env.ADMIN_USERNAME!.trim() : undefined, identityProviderIds, secrets,
   };
 }
 
@@ -138,6 +140,7 @@ export function createDeploymentConfig(
         GH_CLIENT_ID: settings.githubClientId!,
         ...(runtime?.githubAdminId ? { GH_ADMIN_ID: runtime.githubAdminId } : {}),
       } : {}),
+      ...(settings.authProvider === 'password' ? { ADMIN_USERNAME: settings.adminUsername! } : {}),
     },
     ...(settings.customDomain ? { routes: [{ pattern: settings.customDomain, custom_domain: true }] } : {}),
     d1_databases: (template.d1_databases as TomlTable[]).map((binding) => binding.binding === 'DB'

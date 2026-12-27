@@ -1,6 +1,7 @@
 import type { Env } from '../types.ts';
 import { authProvider } from './auth-provider.ts';
 import { githubCallback, githubLogin, clearGithubCookies } from './github-auth.ts';
+import { passwordLogin } from './password-auth.ts';
 import { json } from './http.ts';
 import { currentAccount } from './auth.ts';
 import { revokeWorkspaceSessions, workspaceState } from './workspace.ts';
@@ -14,7 +15,10 @@ export async function authRoute(request: Request, env: Env): Promise<Response | 
     await currentAccount(request, env);
     const workspace = await workspaceState(env);
     await revokeWorkspaceSessions(env, workspace);
-    return clearGithubCookies(json({ redirect: provider === 'cloudflare' ? '/cdn-cgi/access/logout' : '/' }));
+    return clearGithubCookies(json({ redirect: provider === 'cloudflare' ? '/cdn-cgi/access/logout' : provider === 'password' ? '/auth/login' : '/' }));
+  }
+  if (provider === 'password') {
+    return path === '/auth/login' ? await passwordLogin(request, env) : json({ error: '当前未启用 GitHub 登录。' }, 404);
   }
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
   if (provider === 'github') {

@@ -69,6 +69,8 @@ export interface Env {
   GH_CLIENT_ID?: string;
   GH_CLIENT_SECRET?: string;
   GH_ADMIN_ID?: string;
+  ADMIN_USERNAME?: string;
+  ADMIN_PASSWORD?: string;
   SSH_SESSIONS: DurableObjectNamespace;
   ASSETS?: Fetcher;
   CONNECT_TIMEOUT_MS?: string;

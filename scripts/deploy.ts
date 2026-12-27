@@ -56,7 +56,7 @@ async function main(): Promise<void> {
   const workspace = await readWorkspaceState(api, settings, database);
   const deployedProvider = workspace.authProvider
     ?? await readWorkerVariable(api, settings, 'AUTH_PROVIDER');
-  if (deployedProvider !== undefined && deployedProvider !== 'cloudflare' && deployedProvider !== 'github') {
+  if (deployedProvider !== undefined && deployedProvider !== 'cloudflare' && deployedProvider !== 'github' && deployedProvider !== 'password') {
     throw new Error('已部署的认证方式无效，停止自动覆盖。');
   }
   const deployedGitHubId = workspace.githubAdminId
